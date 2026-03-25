@@ -1,0 +1,50 @@
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// 1. ข้อมูลผู้ใช้งาน/ผู้ขาย
+model User {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  citizenId   String   @unique
+  firstName   String
+  lastName    String
+  isVerified  Boolean  @default(false)
+  trustScore  Int      @default(0)
+  
+  verifications VerificationFlow[]
+  reportsCreated Report[] @relation("Reporter")
+  reportsAgainst Report[] @relation("Accused")
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// 2. รายการตรวจสอบยอดโอน (Verification)
+model VerificationFlow {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId        String   @db.ObjectId
+  user          User     @relation(fields: [userId], references: [id])
+  randomAmount  Float
+  status        String   @default("PENDING") // PENDING, COMPLETED, FAILED
+  createdAt     DateTime @default(now())
+}
+
+// 3. รายการแจ้งคนโกง (Blacklist Reports)
+model Report {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  reporterId    String   @db.ObjectId
+  reporter      User     @relation("Reporter", fields: [reporterId], references: [id])
+  
+  accusedId     String   @db.ObjectId
+  accused       User     @relation("Accused", fields: [accusedId], references: [id])
+  
+  details       String
+  evidenceUrl   String?  // ลิงก์รูปหลักฐานจาก Cloud Storage
+  location      String?  // สำหรับทำ Risk Map (เช่น "Bangkok, Thailand")
+  createdAt     DateTime @default(now())
+}
